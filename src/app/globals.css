@@ -1,0 +1,38 @@
+@import "tailwindcss";
+
+:root {
+  --background: #f5f5f4;
+  --foreground: #1c1917;
+  --brand: #dc2626;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-brand: var(--brand);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+}
+
+@layer components {
+  .card {
+    @apply rounded-xl bg-white p-4 shadow-sm ring-1 ring-stone-200;
+  }
+  .btn-primary {
+    @apply rounded-full bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-60;
+  }
+  .btn-secondary {
+    @apply rounded-full bg-white px-4 py-2 text-sm font-semibold text-stone-700 ring-1 ring-stone-300 hover:bg-stone-50 disabled:opacity-60;
+  }
+  .input {
+    @apply w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm focus:border-brand focus:outline-none;
+  }
+  .label {
+    @apply mb-1 block text-xs font-medium text-stone-600;
+  }
+}
