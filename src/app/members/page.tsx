@@ -3,7 +3,8 @@ import { Suspense } from "react";
 import { asc } from "drizzle-orm";
 import { getDb } from "@/db";
 import { members } from "@/db/schema";
-import { currentMember } from "@/lib/current-member";
+import { requireMember } from "@/lib/auth/session";
+import { canManageMembers, assignableRoles } from "@/lib/auth/permissions";
 import { getDepartment } from "@/lib/scheduling";
 import { isRotationKey, platoonsFor } from "@/lib/rotations";
 import { ActionForm } from "@/components/action-form";
@@ -19,14 +20,14 @@ export default function MembersPage() {
 
 async function Members() {
   await connection(); // per-request: reads the database and the clock
+  const me = await requireMember("/members");
   const db = getDb();
-  const [me, dept, all] = await Promise.all([
-    currentMember(),
+  const [dept, all] = await Promise.all([
     getDepartment(db),
     db.select().from(members).orderBy(asc(members.name)),
   ]);
   const platoons = isRotationKey(dept.rotation) ? platoonsFor(dept.rotation) : [];
-  const canEdit = me && me.role !== "member";
+  const canEdit = canManageMembers(me.role);
 
   return (
     <div className="space-y-6">
@@ -67,8 +68,8 @@ async function Members() {
               <input className="input" id="name" name="name" required />
             </div>
             <div>
-              <label className="label" htmlFor="email">Email</label>
-              <input className="input" id="email" name="email" type="email" />
+              <label className="label" htmlFor="email">Email (used to sign in)</label>
+              <input className="input" id="email" name="email" type="email" autoCapitalize="none" />
             </div>
             <div>
               <label className="label" htmlFor="phone">Mobile phone</label>
@@ -87,9 +88,9 @@ async function Members() {
               <div>
                 <label className="label" htmlFor="role">Role</label>
                 <select className="input" id="role" name="role" defaultValue="member">
-                  <option value="member">Member</option>
-                  <option value="officer">Officer</option>
-                  <option value="admin">Admin</option>
+                  {assignableRoles(me.role).map((r) => (
+                    <option key={r} value={r} className="capitalize">{r[0].toUpperCase() + r.slice(1)}</option>
+                  ))}
                 </select>
               </div>
             </div>

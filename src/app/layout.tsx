@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
 import { Geist, Geist_Mono } from "next/font/google";
-import { MemberPicker } from "@/components/member-picker";
+import { UserMenu } from "@/components/user-menu";
 import "./globals.css";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
@@ -43,7 +43,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             </nav>
             <div className="ml-auto">
               <Suspense fallback={null}>
-                <MemberPicker />
+                <UserMenu />
               </Suspense>
             </div>
           </div>

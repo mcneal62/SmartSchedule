@@ -51,7 +51,8 @@ export const members = pgTable(
     active: boolean("active").notNull().default(true),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [uniqueIndex("members_email_unique").on(t.email)],
+  // Emails are matched case-insensitively at sign-in, so they must be unique that way too.
+  (t) => [uniqueIndex("members_email_unique").on(sql`lower(${t.email})`)],
 );
 
 export const apparatus = pgTable("apparatus", {
@@ -126,7 +127,75 @@ export const notifications = pgTable(
   (t) => [uniqueIndex("notifications_dedupe_unique").on(t.dedupeKey)],
 );
 
+/**
+ * One sign-in request: an emailed link and a 6-digit code that share a row.
+ * Only hashes are stored, so a database leak can't be used to sign in. Each
+ * row works once and expires after 15 minutes.
+ */
+export const loginTokens = pgTable(
+  "login_tokens",
+  {
+    id: serial("id").primaryKey(),
+    memberId: integer("member_id")
+      .notNull()
+      .references(() => members.id, { onDelete: "cascade" }),
+    tokenHash: text("token_hash").notNull(),
+    codeHash: text("code_hash").notNull(),
+    /** Wrong codes entered against this request. */
+    attempts: integer("attempts").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    usedAt: timestamp("used_at", { withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex("login_tokens_token_hash_unique").on(t.tokenHash),
+    index("login_tokens_member_created_idx").on(t.memberId, t.createdAt),
+  ],
+);
+
+/** A signed-in browser. The cookie holds a random token; only its hash is stored here. */
+export const sessions = pgTable(
+  "sessions",
+  {
+    id: serial("id").primaryKey(),
+    memberId: integer("member_id")
+      .notNull()
+      .references(() => members.id, { onDelete: "cascade" }),
+    tokenHash: text("token_hash").notNull(),
+    userAgent: text("user_agent"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  },
+  (t) => [
+    uniqueIndex("sessions_token_hash_unique").on(t.tokenHash),
+    index("sessions_member_idx").on(t.memberId),
+  ],
+);
+
+/**
+ * Links a member to an account at an outside sign-in service (single sign-on),
+ * such as a department portal. `provider` names the service and `subject` is
+ * that service's stable id for the person. Empty until a provider is added.
+ */
+export const memberIdentities = pgTable(
+  "member_identities",
+  {
+    id: serial("id").primaryKey(),
+    memberId: integer("member_id")
+      .notNull()
+      .references(() => members.id, { onDelete: "cascade" }),
+    provider: text("provider").notNull(),
+    subject: text("subject").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("member_identities_provider_subject_unique").on(t.provider, t.subject),
+    uniqueIndex("member_identities_member_provider_unique").on(t.memberId, t.provider),
+  ],
+);
+
 export type Member = typeof members.$inferSelect;
+export type MemberRole = Member["role"];
 export type Apparatus = typeof apparatus.$inferSelect;
 export type Shift = typeof shifts.$inferSelect;
 export type Signup = typeof signups.$inferSelect;

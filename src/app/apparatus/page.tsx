@@ -3,7 +3,8 @@ import { Suspense } from "react";
 import { asc } from "drizzle-orm";
 import { getDb } from "@/db";
 import { apparatus } from "@/db/schema";
-import { currentMember } from "@/lib/current-member";
+import { requireMember } from "@/lib/auth/session";
+import { canManageSchedule } from "@/lib/auth/permissions";
 import { getDepartment } from "@/lib/scheduling";
 import { isRotationKey, ROTATIONS } from "@/lib/rotations";
 import { ActionForm } from "@/components/action-form";
@@ -19,13 +20,13 @@ export default function ApparatusPage() {
 
 async function ApparatusList() {
   await connection(); // per-request: reads the database and the clock
+  const me = await requireMember("/apparatus");
   const db = getDb();
-  const [me, dept, rigs] = await Promise.all([
-    currentMember(),
+  const [dept, rigs] = await Promise.all([
     getDepartment(db),
     db.select().from(apparatus).orderBy(asc(apparatus.name)),
   ]);
-  const canEdit = me && me.role !== "member";
+  const canEdit = canManageSchedule(me.role);
   const rotation = isRotationKey(dept.rotation) ? ROTATIONS[dept.rotation].label : dept.rotation;
 
   return (

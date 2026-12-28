@@ -1,7 +1,7 @@
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { getDb } from "@/db";
-import { currentMember } from "@/lib/current-member";
+import { requireMember } from "@/lib/auth/session";
 import { getDepartment, listUpcomingShifts, type ShiftView } from "@/lib/scheduling";
 import { localDateString } from "@/lib/time";
 import { ActionForm } from "@/components/action-form";
@@ -17,8 +17,9 @@ export default function SchedulePage() {
 
 async function Schedule() {
   await connection(); // per-request: reads the database and the clock
+  const me = await requireMember("/");
   const db = getDb();
-  const [dept, me, shifts] = await Promise.all([getDepartment(db), currentMember(), listUpcomingShifts(db, 7)]);
+  const [dept, shifts] = await Promise.all([getDepartment(db), listUpcomingShifts(db, 7)]);
 
   const byDay = new Map<string, ShiftView[]>();
   for (const s of shifts) {
@@ -40,10 +41,6 @@ async function Schedule() {
         <p className="text-sm text-stone-500">Next 7 days · times in {dept.timeZone}</p>
       </div>
 
-      {!me && (
-        <p className="card text-sm text-stone-600">Pick who you are in the header to sign up for shifts.</p>
-      )}
-
       {shifts.length === 0 && (
         <p className="card text-sm text-stone-600">
           No shifts yet. Add apparatus on the Apparatus page and shifts are created automatically.
@@ -63,7 +60,7 @@ async function Schedule() {
               const staffed = s.crew.length;
               const short = staffed < s.apparatus.minStaffing;
               const full = staffed >= s.apparatus.maxStaffing;
-              const mine = me ? s.crew.find((c) => c.memberId === me.id) : undefined;
+              const mine = s.crew.find((c) => c.memberId === me.id);
               return (
                 <article key={s.id} className={`card border-l-4 ${short ? "border-l-brand" : "border-l-green-600"}`}>
                   <div className="flex items-start justify-between gap-2">
@@ -84,7 +81,7 @@ async function Schedule() {
                   </div>
                   <ul className="mt-3 space-y-1 text-sm">
                     {s.crew.map((c) => (
-                      <li key={c.signupId} className={c.memberId === me?.id ? "font-semibold" : ""}>
+                      <li key={c.signupId} className={c.memberId === me.id ? "font-semibold" : ""}>
                         {c.name}
                       </li>
                     ))}
@@ -94,34 +91,32 @@ async function Schedule() {
                       </li>
                     ))}
                   </ul>
-                  {me && (
-                    <div className="mt-3">
-                      {mine ? (
-                        <ActionForm
-                          action={cancelShiftSignup}
-                          submitLabel="Cancel my signup"
-                          pendingLabel="Cancelling…"
-                          buttonClassName="btn-secondary"
-                          className="space-y-2"
-                          showSuccess={false}
-                        >
-                          <input type="hidden" name="signupId" value={mine.signupId} />
-                        </ActionForm>
-                      ) : full ? (
-                        <p className="text-xs text-stone-500">Full</p>
-                      ) : (
-                        <ActionForm
-                          action={signUpForShift}
-                          submitLabel="Sign up"
-                          pendingLabel="Signing up…"
-                          className="space-y-2"
-                          showSuccess={false}
-                        >
-                          <input type="hidden" name="shiftId" value={s.id} />
-                        </ActionForm>
-                      )}
-                    </div>
-                  )}
+                  <div className="mt-3">
+                    {mine ? (
+                      <ActionForm
+                        action={cancelShiftSignup}
+                        submitLabel="Cancel my signup"
+                        pendingLabel="Cancelling…"
+                        buttonClassName="btn-secondary"
+                        className="space-y-2"
+                        showSuccess={false}
+                      >
+                        <input type="hidden" name="signupId" value={mine.signupId} />
+                      </ActionForm>
+                    ) : full ? (
+                      <p className="text-xs text-stone-500">Full</p>
+                    ) : (
+                      <ActionForm
+                        action={signUpForShift}
+                        submitLabel="Sign up"
+                        pendingLabel="Signing up…"
+                        className="space-y-2"
+                        showSuccess={false}
+                      >
+                        <input type="hidden" name="shiftId" value={s.id} />
+                      </ActionForm>
+                    )}
+                  </div>
                 </article>
               );
             })}
