@@ -24,25 +24,66 @@ Built with Next.js 16 (App Router), TypeScript, Tailwind, Postgres + Drizzle ORM
     `notifications` table with a unique key, so nothing is sent twice and
     failed sends are retried up to 3 times by later runs.
 
-> **Sign-in is not built yet.** The header has a temporary "Acting as" picker
-> so you can try the app as different members. Don't deploy publicly until
-> real authentication replaces it (`src/lib/current-member.ts`).
+- **Sign-in** (`src/lib/auth/`): members sign in with the email address the
+  department has on file. They get an email with a one-tap link and a 6-digit
+  code (the code helps when the link opens in a different browser, like a
+  phone's mail app). No passwords to manage. See [Sign-in](#sign-in).
 
 ## Run it locally
 
 ```bash
-cp .env.example .env.local      # then fill in DATABASE_URL at minimum
+cp .env.example .env.local      # fill in DATABASE_URL and SEED_ADMIN_EMAIL
 npm install
 npm run db:migrate              # create tables
 npm run db:seed                 # demo department, apparatus, members, shifts
 npm run dev
 ```
 
-Open http://localhost:3000, pick **Admin User** in the header, and add your
-own members and apparatus.
+Open http://localhost:3000 and sign in with your `SEED_ADMIN_EMAIL`. Without
+Resend set up, the sign-in link and code print in the terminal running
+`npm run dev`. Then add your own members (with their emails) and apparatus.
 
 Without Resend or Twilio keys the app still works; notifications are recorded
 as `skipped` in the `notifications` table.
+
+## Sign-in
+
+- **How it works:** enter your email, then tap the link or type the code from
+  the email. Links and codes work once, for 15 minutes. You stay signed in on
+  that device for 30 days, or until you tap **Sign out**.
+- **Who can sign in:** only active members with an email on the Members page.
+  Admins and officers add members; only admins can give the officer or admin
+  role. Members sign up for shifts and cancel their own signups.
+- **Your first admin:** set `SEED_ADMIN_EMAIL` (and optionally
+  `SEED_ADMIN_NAME`) and run `npm run db:seed`. It makes that email an admin,
+  adding the member if needed, on a new or existing database.
+- **Protections:** only hashes of links, codes and sessions are stored; at most
+  5 sign-in emails per member per 15 minutes; a code stops working after 5 wrong
+  tries and code entry locks for an hour after 10; the form answers the same way
+  whether or not an email belongs to a member; the emailed link opens a page
+  with a button, so email scanners that open links can't use it up; sign-in
+  links are built only from `APP_URL`; deactivated members are signed out at
+  once.
+- **In production you need:** `APP_URL` (your public address, `https://...`),
+  `RESEND_API_KEY` and `EMAIL_FROM` on a verified domain (see below). The
+  session cookie is marked secure, so the site must be served over HTTPS.
+
+### Department portal sign-in (later)
+
+The plan is for members to sign in with their APS SmartHub portal account.
+Sessions, roles and sign-out don't care how someone proved who they are, so a
+portal sign-in only has to verify the portal's response and call
+`memberForExternalIdentity()` (`src/lib/auth/external.ts`), then
+`startSession()`. It links the portal account to the member with the same
+verified email the first time, and remembers the link in `member_identities`.
+It never creates members, so the roster stays under admin control. Email
+sign-in can stay on as a fallback.
+
+To connect it we need from the portal side: the protocol (OpenID Connect or
+SAML), the client ID and secret or SAML metadata, the redirect URL to register,
+which claim holds a stable user id and whether email is verified, and how a
+user's department is identified, if SmartSchedule will serve more than one
+department.
 
 ## Email (Resend)
 

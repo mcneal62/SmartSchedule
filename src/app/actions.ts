@@ -1,12 +1,13 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { cookies } from "next/headers";
 import { after } from "next/server";
 import { z } from "zod";
 import { getDb } from "@/db";
 import { apparatus, members } from "@/db/schema";
-import { currentMember, MEMBER_COOKIE } from "@/lib/current-member";
+import { assignableRoles, canAssignRole } from "@/lib/auth/permissions";
+import { AuthError, memberManagerOrThrow, memberOrThrow, scheduleManagerOrThrow } from "@/lib/auth/session";
+import { normalizeEmail } from "@/lib/auth/tokens";
 import { appUrl, defaultDispatchDeps } from "@/lib/notifications";
 import {
   cancelSignup,
@@ -20,35 +21,21 @@ import {
 export type ActionState = { ok: boolean; message: string } | null;
 
 function fail(err: unknown): ActionState {
-  if (err instanceof SchedulingError) return { ok: false, message: err.message };
+  if (err instanceof SchedulingError || err instanceof AuthError) return { ok: false, message: err.message };
   if (err instanceof z.ZodError) return { ok: false, message: err.issues.map((i) => i.message).join(", ") };
   console.error(err);
   return { ok: false, message: "Something went wrong. Please try again." };
 }
 
-async function requireOfficer() {
-  const me = await currentMember();
-  if (!me || me.role === "member") {
-    throw new SchedulingError("Only officers and admins can do that.");
-  }
-  return me;
-}
-
-export async function actAsMember(formData: FormData) {
-  const id = Number(formData.get("memberId"));
-  const jar = await cookies();
-  if (Number.isInteger(id) && id > 0) {
-    jar.set(MEMBER_COOKIE, String(id), { httpOnly: true, sameSite: "lax", path: "/", maxAge: 60 * 60 * 24 * 30 });
-  } else {
-    jar.delete(MEMBER_COOKIE);
-  }
-  revalidatePath("/", "layout");
+/** Postgres unique violation (for example, a duplicate member email). */
+function isUniqueViolation(err: unknown): boolean {
+  const e = err as { code?: string; cause?: { code?: string } };
+  return e?.code === "23505" || e?.cause?.code === "23505";
 }
 
 export async function signUpForShift(_prev: ActionState, formData: FormData): Promise<ActionState> {
   try {
-    const me = await currentMember();
-    if (!me) return { ok: false, message: "Pick who you are at the top of the page first." };
+    const me = await memberOrThrow();
     const shiftId = z.coerce.number().int().positive().parse(formData.get("shiftId"));
     const db = getDb();
     const { signupId } = await signUp(db, { shiftId, memberId: me.id });
@@ -62,8 +49,7 @@ export async function signUpForShift(_prev: ActionState, formData: FormData): Pr
 
 export async function cancelShiftSignup(_prev: ActionState, formData: FormData): Promise<ActionState> {
   try {
-    const me = await currentMember();
-    if (!me) return { ok: false, message: "Pick who you are at the top of the page first." };
+    const me = await memberOrThrow();
     const signupId = z.coerce.number().int().positive().parse(formData.get("signupId"));
     const db = getDb();
     const result = await cancelSignup(db, { signupId, memberId: me.id });
@@ -77,7 +63,11 @@ export async function cancelShiftSignup(_prev: ActionState, formData: FormData):
 
 const memberInput = z.object({
   name: z.string().trim().min(1, "Name is required"),
-  email: z.union([z.literal(""), z.email("Email looks invalid")]).transform((v) => v || null),
+  email: z
+    .string()
+    .transform(normalizeEmail)
+    .pipe(z.union([z.literal(""), z.email("Email looks invalid")]))
+    .transform((v) => v || null),
   phone: z
     .string()
     .trim()
@@ -93,7 +83,7 @@ const memberInput = z.object({
 
 export async function addMember(_prev: ActionState, formData: FormData): Promise<ActionState> {
   try {
-    await requireOfficer();
+    const me = await memberManagerOrThrow();
     const data = memberInput.parse({
       name: formData.get("name") ?? "",
       email: formData.get("email") ?? "",
@@ -103,10 +93,20 @@ export async function addMember(_prev: ActionState, formData: FormData): Promise
       emailOptIn: formData.get("emailOptIn") === "on",
       smsOptIn: formData.get("smsOptIn") === "on",
     });
+    if (!canAssignRole(me.role, data.role)) {
+      return {
+        ok: false,
+        message: `You can add members with these roles: ${assignableRoles(me.role).join(", ")}.`,
+      };
+    }
     await getDb().insert(members).values(data);
     revalidatePath("/", "layout");
-    return { ok: true, message: `Added ${data.name}.` };
+    return {
+      ok: true,
+      message: data.email ? `Added ${data.name}. They can sign in with ${data.email}.` : `Added ${data.name}. Add an email so they can sign in.`,
+    };
   } catch (err) {
+    if (isUniqueViolation(err)) return { ok: false, message: "Another member already uses that email." };
     return fail(err);
   }
 }
@@ -122,7 +122,7 @@ const apparatusInput = z
 
 export async function addApparatus(_prev: ActionState, formData: FormData): Promise<ActionState> {
   try {
-    await requireOfficer();
+    await scheduleManagerOrThrow();
     const data = apparatusInput.parse(Object.fromEntries(formData));
     await getDb().insert(apparatus).values(data);
     const created = await generateShifts(getDb());
@@ -135,7 +135,7 @@ export async function addApparatus(_prev: ActionState, formData: FormData): Prom
 
 export async function generateUpcomingShifts(): Promise<ActionState> {
   try {
-    await requireOfficer();
+    await scheduleManagerOrThrow();
     const created = await generateShifts(getDb());
     revalidatePath("/");
     return { ok: true, message: created ? `Created ${created} new shifts.` : "Shifts are already up to date." };
