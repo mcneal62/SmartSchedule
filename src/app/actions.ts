@@ -40,7 +40,7 @@ export async function signUpForShift(_prev: ActionState, formData: FormData): Pr
     const db = getDb();
     const { signupId } = await signUp(db, { shiftId, memberId: me.id });
     after(() => notifySignupConfirmed(db, defaultDispatchDeps(), signupId, appUrl()));
-    revalidatePath("/");
+    revalidatePath("/schedule");
     return { ok: true, message: "You're signed up." };
   } catch (err) {
     return fail(err);
@@ -54,7 +54,7 @@ export async function cancelShiftSignup(_prev: ActionState, formData: FormData):
     const db = getDb();
     const result = await cancelSignup(db, { signupId, memberId: me.id });
     after(() => notifyCancellation(db, defaultDispatchDeps(), result, appUrl()));
-    revalidatePath("/");
+    revalidatePath("/schedule");
     return { ok: true, message: "Signup cancelled." };
   } catch (err) {
     return fail(err);
@@ -137,7 +137,7 @@ export async function generateUpcomingShifts(): Promise<ActionState> {
   try {
     await scheduleManagerOrThrow();
     const created = await generateShifts(getDb());
-    revalidatePath("/");
+    revalidatePath("/schedule");
     return { ok: true, message: created ? `Created ${created} new shifts.` : "Shifts are already up to date." };
   } catch (err) {
     return fail(err);

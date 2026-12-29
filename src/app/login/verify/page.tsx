@@ -10,8 +10,8 @@ export const metadata: Metadata = { title: "Finish signing in · SmartSchedule",
 
 export default function VerifyPage({ searchParams }: PageProps<"/login/verify">) {
   return (
-    <div className="mx-auto max-w-sm space-y-4 pt-4">
-      <h1 className="text-2xl font-bold">Finish signing in</h1>
+    <div className="space-y-3">
+      <h1 className="text-sm text-foreground">Finish signing in</h1>
       <Suspense fallback={null}>
         <VerifyForm searchParams={searchParams} />
       </Suspense>
@@ -26,9 +26,9 @@ async function VerifyForm({ searchParams }: { searchParams: PageProps<"/login/ve
 
   if (!token) {
     return (
-      <p className="card text-sm text-stone-600">
+      <p className="text-xs leading-5 text-subtle">
         This link is incomplete.{" "}
-        <Link href="/login" className="font-semibold text-brand underline">
+        <Link href="/login" className="text-brand hover:underline">
           Request a new sign-in email
         </Link>
         .
@@ -41,10 +41,10 @@ async function VerifyForm({ searchParams }: { searchParams: PageProps<"/login/ve
       action={signInWithLink}
       submitLabel="Sign in to SmartSchedule"
       pendingLabel="Signing in…"
-      buttonClassName="btn-primary w-full py-3"
-      className="card space-y-3"
+      buttonClassName="btn-primary mx-auto block px-6 py-2.5"
+      className="space-y-3 text-center"
     >
-      <p className="text-sm text-stone-600">Tap the button to finish signing in on this device.</p>
+      <p className="text-xs text-subtle">Tap the button to finish signing in on this device.</p>
       <input type="hidden" name="token" value={token} />
       <input type="hidden" name="next" value={next} />
     </ActionForm>

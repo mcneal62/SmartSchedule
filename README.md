@@ -29,6 +29,10 @@ Built with Next.js 16 (App Router), TypeScript, Tailwind, Postgres + Drizzle ORM
   code (the code helps when the link opens in a different browser, like a
   phone's mail app). No passwords to manage. See [Sign-in](#sign-in).
 
+- **APS SmartHub look**: the app uses the SmartHub portal's colors, fonts,
+  white top bar and left icon menu, from the Figma file "SmartSchedule App
+  Design". See [Look and menu](#look-and-menu).
+
 ## Run it locally
 
 ```bash
@@ -84,6 +88,21 @@ SAML), the client ID and secret or SAML metadata, the redirect URL to register,
 which claim holds a stable user id and whether email is verified, and how a
 user's department is identified, if SmartSchedule will serve more than one
 department.
+
+## Look and menu
+
+Colors and type live in `src/app/globals.css` (SmartHub red `#EF4127`,
+red-to-orange tiles, Nunito and Montserrat). The logo in
+`src/components/logo.tsx` is a stand-in until APS provides the real file.
+
+The left menu depends on the kind of department, set per deployment:
+
+- `SMARTHUB_CLIENT=scheduling` (default): only the SmartSchedule screens.
+- `SMARTHUB_CLIENT=smarthub`: every SmartHub item plus SmartSchedule.
+  SmartHub-only items (Incidents, Subscriptions and so on) open
+  `SMARTHUB_PORTAL_URL`; without it they show greyed out.
+
+On a phone the same menu slides out from the button at the top left.
 
 ## Email (Resend)
 
