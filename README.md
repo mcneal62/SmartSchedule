@@ -116,6 +116,24 @@ The left menu depends on the kind of department, set per deployment:
 
 On a phone the same menu slides out from the button at the top left.
 
+Screens (all from the Figma file):
+
+- **Dashboard** (`/`): Today's schedule box (rank, name and ID for each seat
+  on each in-service apparatus), summary tiles, and shifts in the next 7 days
+  still short of minimum staffing.
+- **SmartSchedule** (`/schedule`): the week, with the sign-up pop-up.
+- **Members** (`/members`): SmartHub's Station Member Management list, with
+  Status and Scheduling columns that change on click. Add Member and Edit
+  Member Details hold General Information, Apparatus Qualifications,
+  SmartSchedule Positions and Access Level.
+- **Apparatus** (`/apparatus`): SmartHub's Apparatus Status Management list
+  with Status and SmartSchedule Show/Hide toggles. Edit Apparatus has the
+  riding positions.
+- **SmartSchedule Admin** (`/admin`): Show member ID numbers on or off.
+- **Shift Setup** (`/shift-setup`): rotation, start time, time zone and
+  reminder timing. Changing the timing rebuilds future shifts nobody has
+  signed up for.
+
 ## Email (Resend)
 
 1. In Resend, add and verify your sending domain (DNS records).
