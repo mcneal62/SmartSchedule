@@ -1,6 +1,19 @@
 import { describe, expect, it } from "vitest";
 import { renderSignInEmail, sendSignInEmail, signInLinkBase, signInUrl } from "@/lib/auth/email";
-import { assignableRoles, canAssignRole, canManageMembers, canManageSchedule } from "@/lib/auth/permissions";
+import {
+  assignableRoles,
+  assignableSchedulingAccess,
+  canAssignRole,
+  canManageMembers,
+  canManageSchedule,
+  canSetSchedulingAccess,
+  canSignUp,
+} from "@/lib/auth/permissions";
+
+const actor = (role: "member" | "officer" | "admin", schedulingAccess: "disabled" | "enabled" | "admin" = "enabled") => ({
+  role,
+  schedulingAccess,
+});
 import {
   hashCode,
   hashToken,
@@ -61,11 +74,11 @@ describe("tokens", () => {
 
 describe("permissions", () => {
   it("lets officers and admins manage, not members", () => {
-    expect(canManageSchedule("member")).toBe(false);
-    expect(canManageSchedule("officer")).toBe(true);
-    expect(canManageSchedule("admin")).toBe(true);
-    expect(canManageMembers("member")).toBe(false);
-    expect(canManageMembers("officer")).toBe(true);
+    expect(canManageSchedule(actor("member"))).toBe(false);
+    expect(canManageSchedule(actor("officer"))).toBe(true);
+    expect(canManageSchedule(actor("admin"))).toBe(true);
+    expect(canManageMembers(actor("member"))).toBe(false);
+    expect(canManageMembers(actor("officer"))).toBe(true);
   });
 
   it("lets only admins hand out officer and admin roles", () => {
@@ -77,6 +90,25 @@ describe("permissions", () => {
     expect(canAssignRole("member", "member")).toBe(false);
     expect(assignableRoles("officer")).toEqual(["member"]);
     expect(assignableRoles("admin")).toEqual(["member", "officer", "admin"]);
+  });
+
+  it("gives Scheduling Administration the schedule and apparatus but not members", () => {
+    const schedulingAdmin = actor("member", "admin");
+    expect(canManageSchedule(schedulingAdmin)).toBe(true);
+    expect(canManageMembers(schedulingAdmin)).toBe(false);
+    expect(canSignUp(schedulingAdmin)).toBe(true);
+  });
+
+  it("leaves members with scheduling access off able only to view", () => {
+    const off = actor("member", "disabled");
+    expect(canSignUp(off)).toBe(false);
+    expect(canManageSchedule(off)).toBe(false);
+  });
+
+  it("lets officers turn scheduling off or on, and only admins grant Scheduling Administration", () => {
+    expect(assignableSchedulingAccess(actor("officer"))).toEqual(["disabled", "enabled"]);
+    expect(assignableSchedulingAccess(actor("admin"))).toEqual(["disabled", "enabled", "admin"]);
+    expect(canSetSchedulingAccess(actor("member", "admin"), "enabled")).toBe(false);
   });
 });
 

@@ -5,7 +5,8 @@ import { getDb } from "@/db";
 import { apparatus } from "@/db/schema";
 import { requireMember } from "@/lib/auth/session";
 import { canManageSchedule } from "@/lib/auth/permissions";
-import { getDepartment } from "@/lib/scheduling";
+import { getDepartment, seatsByApparatus } from "@/lib/scheduling";
+import { seatLabel } from "@/lib/positions";
 import { isRotationKey, ROTATIONS } from "@/lib/rotations";
 import { ActionForm } from "@/components/action-form";
 import { addApparatus, generateUpcomingShifts } from "@/app/actions";
@@ -26,7 +27,8 @@ async function ApparatusList() {
     getDepartment(db),
     db.select().from(apparatus).orderBy(asc(apparatus.name)),
   ]);
-  const canEdit = canManageSchedule(me.role);
+  const seats = await seatsByApparatus(db, rigs.map((r) => r.id));
+  const canEdit = canManageSchedule(me);
   const rotation = isRotationKey(dept.rotation) ? ROTATIONS[dept.rotation].label : dept.rotation;
 
   return (
@@ -49,6 +51,12 @@ async function ApparatusList() {
             </div>
             <p className="mt-1 text-sm text-subtle">
               <span className="capitalize">{r.kind}</span> · minimum {r.minStaffing} · {r.maxStaffing} seats
+              {!r.scheduled && " · hidden from SmartSchedule"}
+            </p>
+            <p className="mt-1 text-xs text-muted">
+              {(seats.get(r.id) ?? [])
+                .map((seat) => `${seatLabel(seat.position, r.kind)}${seat.required ? " (required)" : ""}`)
+                .join(" · ")}
             </p>
           </div>
         ))}

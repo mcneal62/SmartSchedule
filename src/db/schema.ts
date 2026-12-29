@@ -12,6 +12,14 @@ import {
 } from "drizzle-orm/pg-core";
 
 export const memberRole = pgEnum("member_role", ["member", "officer", "admin"]);
+/**
+ * SmartSchedule access, separate from the member role. Disabled: can only view
+ * the daily schedule. Enabled: can sign up. Admin (Scheduling Administration):
+ * also manages the schedule and apparatus, but not members.
+ */
+export const schedulingAccess = pgEnum("scheduling_access", ["disabled", "enabled", "admin"]);
+/** Fire apparatus have officer, driver and rear seats; ambulances have driver, aide and third. */
+export const apparatusCategory = pgEnum("apparatus_category", ["fire", "ambulance"]);
 export const notificationChannel = pgEnum("notification_channel", ["email", "sms"]);
 export const notificationKind = pgEnum("notification_kind", [
   "signup_confirmed",
@@ -35,6 +43,8 @@ export const department = pgTable("department", {
   anchorDate: text("anchor_date").notNull(), // YYYY-MM-DD when day 1 of the cycle falls
   shiftStartTime: text("shift_start_time").notNull().default("07:00"),
   reminderHoursBefore: integer("reminder_hours_before").notNull().default(24),
+  /** Show member ID numbers next to names everywhere (SmartSchedule Admin setting). */
+  showMemberIds: boolean("show_member_ids").notNull().default(true),
 });
 
 export const members = pgTable(
@@ -44,25 +54,70 @@ export const members = pgTable(
     name: text("name").notNull(),
     email: text("email"),
     phone: text("phone"), // E.164, e.g. +15551234567
-    platoon: text("platoon"),
+    platoon: text("platoon"), // A-D from the rotation, or V for volunteer
+    /** Department member ID, up to 8 digits, shown next to the name. */
+    memberNumber: text("member_number"),
+    rank: text("rank"), // short form shown on the dashboard, e.g. "Lt", "FF/EMT"
     role: memberRole("role").notNull().default("member"),
+    schedulingAccess: schedulingAccess("scheduling_access").notNull().default("enabled"),
+    /** SmartSchedule positions the member is qualified for (keys from src/lib/positions.ts). */
+    positions: text("positions").array().notNull().default(sql`'{}'::text[]`),
     emailOptIn: boolean("email_opt_in").notNull().default(true),
     smsOptIn: boolean("sms_opt_in").notNull().default(false),
     active: boolean("active").notNull().default(true),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   // Emails are matched case-insensitively at sign-in, so they must be unique that way too.
-  (t) => [uniqueIndex("members_email_unique").on(sql`lower(${t.email})`)],
+  (t) => [
+    uniqueIndex("members_email_unique").on(sql`lower(${t.email})`),
+    uniqueIndex("members_number_unique").on(t.memberNumber),
+  ],
 );
 
 export const apparatus = pgTable("apparatus", {
   id: serial("id").primaryKey(),
   name: text("name").notNull(), // e.g. "Engine 1"
+  code: text("code"), // CAD unit code, e.g. "E1"
   kind: text("kind").notNull().default("engine"), // engine, ladder, rescue, medic, tanker...
+  category: apparatusCategory("category").notNull().default("fire"),
+  description: text("description"),
+  oosNotes: text("oos_notes"),
+  /** Kept equal to the number of required seats and of all seats when seats are saved. */
   minStaffing: integer("min_staffing").notNull().default(3),
   maxStaffing: integer("max_staffing").notNull().default(4),
   inService: boolean("in_service").notNull().default(true),
+  /** SmartSchedule Show/Hide. Hidden apparatus stay in SmartHub but can't be scheduled. */
+  scheduled: boolean("scheduled").notNull().default(true),
 });
+
+/** Riding positions on an apparatus. Each is one seat that one member signs up for. */
+export const apparatusSeats = pgTable(
+  "apparatus_seats",
+  {
+    id: serial("id").primaryKey(),
+    apparatusId: integer("apparatus_id")
+      .notNull()
+      .references(() => apparatus.id, { onDelete: "cascade" }),
+    position: text("position").notNull(), // officer, driver, firefighter, ems_driver, aide, third
+    required: boolean("required").notNull().default(false),
+    sort: integer("sort").notNull().default(0),
+  },
+  (t) => [index("apparatus_seats_apparatus_idx").on(t.apparatusId, t.sort)],
+);
+
+/** Apparatus Qualifications: the apparatus a member may ride. */
+export const memberApparatus = pgTable(
+  "member_apparatus",
+  {
+    memberId: integer("member_id")
+      .notNull()
+      .references(() => members.id, { onDelete: "cascade" }),
+    apparatusId: integer("apparatus_id")
+      .notNull()
+      .references(() => apparatus.id, { onDelete: "cascade" }),
+  },
+  (t) => [uniqueIndex("member_apparatus_unique").on(t.memberId, t.apparatusId)],
+);
 
 export const shifts = pgTable(
   "shifts",
@@ -91,6 +146,11 @@ export const signups = pgTable(
     memberId: integer("member_id")
       .notNull()
       .references(() => members.id, { onDelete: "cascade" }),
+    /** The riding position taken. Null only on signups made before positions existed. */
+    seatId: integer("seat_id").references(() => apparatusSeats.id, { onDelete: "set null" }),
+    /** Part of the shift (volunteers). Null means the whole shift. */
+    startsAt: timestamp("starts_at", { withTimezone: true }),
+    endsAt: timestamp("ends_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
   },
@@ -196,7 +256,9 @@ export const memberIdentities = pgTable(
 
 export type Member = typeof members.$inferSelect;
 export type MemberRole = Member["role"];
+export type SchedulingAccess = Member["schedulingAccess"];
 export type Apparatus = typeof apparatus.$inferSelect;
+export type ApparatusSeat = typeof apparatusSeats.$inferSelect;
 export type Shift = typeof shifts.$inferSelect;
 export type Signup = typeof signups.$inferSelect;
 export type Department = typeof department.$inferSelect;
