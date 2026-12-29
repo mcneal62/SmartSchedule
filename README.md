@@ -11,10 +11,22 @@ Built with Next.js 16 (App Router), TypeScript, Tailwind, Postgres + Drizzle ORM
 
 - **Rotations**: 24/48, 48/96, 9-day Kelly and 24/72, computed in the
   department's own time zone (DST-safe). See `src/lib/rotations.ts`.
-- **Apparatus** with minimum staffing and seat counts. Shifts are generated
-  four weeks ahead, one 24-hour shift per apparatus per day.
-- **Signups**: members sign up for open seats and cancel their own. Seats are
-  locked per shift so two people can't take the last one.
+- **Apparatus with riding positions** (`src/lib/positions.ts`): fire
+  apparatus have an officer, a driver and rear (firefighter) seats; ambulances
+  have a driver, an aide and a third. Required seats set minimum staffing.
+  Apparatus can be hidden from SmartSchedule (Show/Hide); hidden or
+  out-of-service apparatus get no new shifts. Shifts are generated four weeks
+  ahead, one 24-hour shift per apparatus per day.
+- **Signups by position**: Sign up opens a pop-up to pick a position. A member
+  can take a seat only if the apparatus is checked under their Apparatus
+  Qualifications and the position under their SmartSchedule Positions.
+  Volunteers (platoon V) can sign up for part of a shift, and a part-shift
+  volunteer counts toward minimum staffing. Shift rows are locked so two
+  people can't take the same seat.
+- **Scheduling access**, separate from the member role: Disabled (view the
+  schedule only), Enabled (sign up), Admin (Scheduling Administration: manages
+  the schedule and apparatus, not members). Members have an ID number (up to
+  8 digits) shown next to their name, and a short rank.
 - **Notifications** (`src/lib/notifications/`):
   - signup confirmed and signup cancelled, to the member
   - below-minimum alert to officers/admins when a cancellation drops an

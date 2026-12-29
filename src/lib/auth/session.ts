@@ -46,13 +46,13 @@ export async function memberOrThrow(): Promise<Member> {
 
 export async function scheduleManagerOrThrow(): Promise<Member> {
   const me = await memberOrThrow();
-  if (!canManageSchedule(me.role)) throw new AuthError("Only officers and admins can do that.");
+  if (!canManageSchedule(me)) throw new AuthError("Only officers, admins and SmartSchedule admins can do that.");
   return me;
 }
 
 export async function memberManagerOrThrow(): Promise<Member> {
   const me = await memberOrThrow();
-  if (!canManageMembers(me.role)) throw new AuthError("Only officers and admins can do that.");
+  if (!canManageMembers(me)) throw new AuthError("Only officers and admins can do that.");
   return me;
 }
 
