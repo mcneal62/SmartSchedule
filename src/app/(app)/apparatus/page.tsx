@@ -8,11 +8,11 @@ import { canManageSchedule } from "@/lib/auth/permissions";
 import { getDepartment } from "@/lib/scheduling";
 import { isRotationKey, ROTATIONS } from "@/lib/rotations";
 import { ActionForm } from "@/components/action-form";
-import { addApparatus, generateUpcomingShifts } from "../actions";
+import { addApparatus, generateUpcomingShifts } from "@/app/actions";
 
 export default function ApparatusPage() {
   return (
-    <Suspense fallback={<p className="text-stone-500">Loading apparatus…</p>}>
+    <Suspense fallback={<p className="text-muted">Loading apparatus…</p>}>
       <ApparatusList />
     </Suspense>
   );
@@ -32,26 +32,22 @@ async function ApparatusList() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold">Apparatus</h1>
-        <p className="text-sm text-stone-500">
+        <h1 className="page-title">Apparatus</h1>
+        <p className="text-sm text-muted">
           Rotation: {rotation} · shifts start {dept.shiftStartTime} · reminders {dept.reminderHoursBefore}h before
         </p>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {rigs.map((r) => (
           <div key={r.id} className="card">
             <div className="flex items-center justify-between">
-              <h2 className="font-semibold">{r.name}</h2>
-              <span
-                className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
-                  r.inService ? "bg-green-100 text-green-800" : "bg-stone-200 text-stone-600"
-                }`}
-              >
+              <h2 className="text-base font-bold">{r.name}</h2>
+              <span className={`pill ${r.inService ? "pill-staffed" : "pill-neutral"}`}>
                 {r.inService ? "In service" : "Out of service"}
               </span>
             </div>
-            <p className="mt-1 text-sm text-stone-600">
+            <p className="mt-1 text-sm text-subtle">
               <span className="capitalize">{r.kind}</span> · minimum {r.minStaffing} · {r.maxStaffing} seats
             </p>
           </div>
@@ -61,7 +57,7 @@ async function ApparatusList() {
       {canEdit && (
         <>
           <section className="card">
-            <h2 className="mb-3 font-semibold">Add apparatus</h2>
+            <h2 className="section-title mb-3">Add apparatus</h2>
             <ActionForm action={addApparatus} submitLabel="Add apparatus" className="grid gap-3 sm:grid-cols-4">
               <div className="sm:col-span-2">
                 <label className="label" htmlFor="name">Name</label>

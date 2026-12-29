@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
+import Link from "next/link";
 import { ActionForm } from "@/components/action-form";
+import { OutlinedField } from "@/components/outlined-field";
 import { currentMember } from "@/lib/auth/session";
 import { safeNextPath } from "@/lib/auth/tokens";
 import { requestSignIn } from "./actions";
@@ -10,11 +12,8 @@ export const metadata: Metadata = { title: "Sign in · SmartSchedule" };
 
 export default function LoginPage({ searchParams }: PageProps<"/login">) {
   return (
-    <div className="mx-auto max-w-sm space-y-4 pt-4">
-      <h1 className="text-2xl font-bold">Sign in</h1>
-      <p className="text-sm text-stone-600">
-        Enter the email address your department has on file. We&apos;ll email you a sign-in link and a 6-digit code.
-      </p>
+    <div className="space-y-3">
+      <h1 className="text-sm text-foreground">Login</h1>
       <Suspense fallback={null}>
         <LoginForm searchParams={searchParams} />
       </Suspense>
@@ -25,19 +24,19 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
 async function LoginForm({ searchParams }: { searchParams: PageProps<"/login">["searchParams"] }) {
   const next = safeNextPath((await searchParams).next);
   if (await currentMember()) redirect(next);
+  const check = next === "/" ? "/login/check" : `/login/check?next=${encodeURIComponent(next)}`;
   return (
-    <ActionForm
-      action={requestSignIn}
-      submitLabel="Email me a sign-in link"
-      pendingLabel="Sending…"
-      buttonClassName="btn-primary w-full py-3"
-      className="card space-y-3"
-    >
-      <input type="hidden" name="next" value={next} />
-      <div>
-        <label className="label" htmlFor="email">Email</label>
-        <input
-          className="input py-3 text-base"
+    <>
+      <ActionForm
+        action={requestSignIn}
+        submitLabel="Email me a code"
+        pendingLabel="Sending…"
+        buttonClassName="btn-primary mx-auto block px-6 py-2.5"
+        className="space-y-3 text-center"
+      >
+        <input type="hidden" name="next" value={next} />
+        <OutlinedField
+          label="Email"
           id="email"
           name="email"
           type="email"
@@ -48,7 +47,13 @@ async function LoginForm({ searchParams }: { searchParams: PageProps<"/login">["
           required
           autoFocus
         />
-      </div>
-    </ActionForm>
+        <p className="text-xs text-muted">We&apos;ll email you a sign-in link and a 6-digit code.</p>
+      </ActionForm>
+      <p className="text-center text-xs">
+        <Link href={check} className="text-brand hover:underline">
+          Have a code? Enter it here
+        </Link>
+      </p>
+    </>
   );
 }

@@ -1,17 +1,41 @@
 @import "tailwindcss";
 
+/*
+ * APS SmartHub look (Figma "SmartSchedule App Design", Dec 28).
+ * Colors were sampled from the SmartHub portal; fonts matched by eye.
+ */
 :root {
-  --background: #f5f5f4;
-  --foreground: #1c1917;
-  --brand: #dc2626;
+  --background: #f8f8f8;
+  --foreground: #333333;
+  --brand: #ef4127;
+  --brand-dark: #d4361e;
+  --brand-tint: #fdece9;
+  --brand-gradient-from: #f04127;
+  --brand-gradient-to: #f8814b;
+  --muted: #8c8c8c;
+  --subtle: #555555;
+  --line: #f3f3f3;
+  --line-strong: #ebebeb;
+  --status-green: #388f58;
+  --status-red: #c43d4b;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-brand: var(--brand);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-brand-dark: var(--brand-dark);
+  --color-brand-tint: var(--brand-tint);
+  --color-muted: var(--muted);
+  --color-subtle: var(--subtle);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-status-green: var(--status-green);
+  --color-status-red: var(--status-red);
+  --font-sans: var(--font-nunito);
+  --font-heading: var(--font-montserrat);
+  --shadow-card: 0 1px 3px 0 #00000014, 0 2px 8px 0 #0000000f;
+  --shadow-menu: 2px 0 8px 0 #00000012;
 }
 
 body {
@@ -21,18 +45,48 @@ body {
 
 @layer components {
   .card {
-    @apply rounded-xl bg-white p-4 shadow-sm ring-1 ring-stone-200;
+    @apply rounded-lg bg-white p-6 shadow-card;
+  }
+  .page-title {
+    @apply font-heading text-2xl text-foreground;
+  }
+  .section-title {
+    @apply font-heading text-lg font-medium text-foreground;
   }
   .btn-primary {
-    @apply rounded-full bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-60;
+    @apply rounded-full bg-brand px-5 py-2 text-sm font-bold uppercase tracking-wide text-white shadow-sm hover:bg-brand-dark disabled:opacity-60;
   }
   .btn-secondary {
-    @apply rounded-full bg-white px-4 py-2 text-sm font-semibold text-stone-700 ring-1 ring-stone-300 hover:bg-stone-50 disabled:opacity-60;
+    @apply rounded-full bg-white px-5 py-2 text-sm font-bold uppercase tracking-wide text-subtle ring-1 ring-line-strong hover:bg-line disabled:opacity-60;
+  }
+  .btn-outline {
+    @apply rounded-full border border-brand bg-white px-5 py-2 text-sm font-bold tracking-wide text-brand hover:bg-brand-tint disabled:opacity-60;
+  }
+  .chip {
+    @apply rounded-full bg-brand px-3 py-1 text-xs font-bold text-white hover:bg-brand-dark;
+  }
+  .pill {
+    @apply inline-flex items-center whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-bold;
+  }
+  .pill-staffed {
+    @apply bg-green-100 text-green-800;
+  }
+  .pill-short {
+    @apply bg-red-100 text-red-800;
+  }
+  .pill-neutral {
+    @apply bg-line-strong text-subtle;
+  }
+  .pill-dark {
+    @apply bg-brand text-white;
   }
   .input {
-    @apply w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm focus:border-brand focus:outline-none;
+    @apply w-full rounded border border-line-strong bg-white px-3 py-2 text-sm text-foreground focus:border-brand focus:outline-none;
   }
   .label {
-    @apply mb-1 block text-xs font-medium text-stone-600;
+    @apply mb-1 block text-xs font-semibold text-subtle;
+  }
+  .hint {
+    @apply mt-1 text-xs text-muted;
   }
 }
