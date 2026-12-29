@@ -50,19 +50,38 @@ export function portalUrlFrom(value: string | undefined): string | null {
 export interface MenuOptions {
   client: ClientType;
   portalUrl: string | null;
+  /** SmartSchedule Admins (and officers and admins) also see SmartSchedule Admin. */
+  scheduleAdmin?: boolean;
+  /** Members with scheduling access off see only the dashboard and the schedule. */
+  viewOnly?: boolean;
 }
 
-export function menuFor({ client, portalUrl }: MenuOptions): NavItem[] {
+export function menuFor({ client, portalUrl, scheduleAdmin = false, viewOnly = false }: MenuOptions): NavItem[] {
   const app = (label: string, icon: IconKey, href: string): NavItem => ({ label, icon, href, external: false });
   const hub = (label: string, icon: IconKey): NavItem => ({ label, icon, href: portalUrl, external: true });
+  const admin = scheduleAdmin ? [app("SmartSchedule Admin", "scheduleAdmin", "/admin")] : [];
 
   if (client === "scheduling") {
-    return [app("SmartSchedule", "schedule", "/schedule"), app("Members", "members", "/members"), app("Apparatus", "apparatus", "/apparatus")];
+    if (viewOnly) return [app("Dashboard", "dashboard", "/"), app("SmartSchedule", "schedule", "/schedule")];
+    return [
+      app("Dashboard", "dashboard", "/"),
+      app("SmartSchedule", "schedule", "/schedule"),
+      ...admin,
+      app("Members", "members", "/members"),
+      app("Apparatus", "apparatus", "/apparatus"),
+      app("Shift Setup", "shiftSetup", "/shift-setup"),
+    ];
+  }
+  // SmartHub's own dashboard lives in SmartHub; "Dashboards" here opens the
+  // SmartSchedule dashboard, which carries the Today's schedule box.
+  if (viewOnly) {
+    return [app("Dashboards", "dashboard", "/"), hub("Incidents", "incidents"), app("SmartSchedule", "schedule", "/schedule")];
   }
   return [
-    hub("Dashboards", "dashboard"),
+    app("Dashboards", "dashboard", "/"),
     hub("Incidents", "incidents"),
     app("SmartSchedule", "schedule", "/schedule"),
+    ...admin,
     app("Members", "members", "/members"),
     hub("Subscriptions", "subscriptions"),
     app("Apparatus", "apparatus", "/apparatus"),
